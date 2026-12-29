@@ -46,7 +46,7 @@ runs:
         set -euo pipefail
         out=$(mktemp -d "$RUNNER_TEMP/ipa-builder.XXXXXX")
         echo "IPA_BUILDER_OUT=$out" >> "$GITHUB_ENV"
-        args=()
+        args=(build "./$PROJECT")
         if [[ -z "$SCHEME" ]]; then
           curl --retry 3 -fsSL https://github.com/xtool-org/xtool/releases/download/1.27.0/xtool.app.zip -o "$out/xtool.zip"
           echo "cdb817bb7cb68dc625c077373ade66ba9e8b19bf42c511d82494a67de12091b3  $out/xtool.zip" | shasum -a 256 -c -
@@ -56,7 +56,7 @@ runs:
         else
           args+=("--scheme=$SCHEME")
         fi
-        python3 "$GITHUB_ACTION_PATH/ipa.py" build "./$PROJECT" "${args[@]}" -o "$out/App.ipa" > "$out/report.json"
+        python3 "$GITHUB_ACTION_PATH/ipa.py" "${args[@]}" -o "$out/App.ipa" > "$out/report.json"
         cat "$out/report.json"
         (cd "$out" && shasum -a 256 App.ipa > SHA256SUMS.txt)
     - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
