@@ -13,3 +13,7 @@ IPA Builder invokes the CLI as a separate program. The optional installer fetche
 - Xcode, iOS frameworks and Apple SDKs are provided by Apple under their own terms. They are not bundled.
 
 This project is independent of xtool, Apple, OpenAI and Anthropic. Names identify compatible tools and imply no endorsement.
+
+## Optional integrations
+
+[MCP Python SDK](https://github.com/modelcontextprotocol/python-sdk) provides the optional stdio interface. [GitHub CLI](https://cli.github.com/) authenticates remote jobs. Hosted builds use GitHub's checkout and artifact actions, plus a checksum-verified upstream xtool macOS package for SwiftPM builds. No toolchain or SDK is included in release archives.

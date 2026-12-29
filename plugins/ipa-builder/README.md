@@ -12,3 +12,7 @@ claude plugin install ipa-builder@ipa-tools
 ```
 
 For Codex, run `codex plugin marketplace add vvollodinn/ipa-builder` followed by `codex plugin add ipa-builder@ipa-tools`. See the [full guide](https://github.com/vvollodinn/ipa-builder) and the [xtool documentation](https://github.com/xtool-org/xtool) for SwiftPM builds.
+
+## Version 2
+
+Use `workflow` and `cloud` for explicitly requested macOS jobs in a GitHub repository. The optional MCP server starts in read-only mode. See the [hosted build guide](https://github.com/vvollodinn/ipa-builder/blob/main/docs/CLOUD.md) and [MCP guide](https://github.com/vvollodinn/ipa-builder/blob/main/docs/MCP.md). Locally, `build --sign` delegates device signing to preconfigured xtool credentials only when requested.

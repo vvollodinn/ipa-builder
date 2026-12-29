@@ -20,3 +20,5 @@ Linux with LLVM clang and ld64.lld also runs the native Tap test. On other hosts
 - Keep generated apps, private paths, credentials and Apple SDKs out of commits.
 
 See [SECURITY.md](SECURITY.md) for security reports.
+
+For all tests, create an isolated Python 3.13 environment and install `plugins/ipa-builder/skills/ipa-builder/requirements-mcp.txt`. The two MCP integration tests start a stdio subprocess with the official Python SDK. Linux CI also compiles Tap. The separate Native iOS tests workflow builds the Pulse SwiftUI source through both SwiftPM and an Xcode fixture on GitHub macOS runners. Use only a trusted revision when running native checks.

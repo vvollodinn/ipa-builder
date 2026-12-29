@@ -17,7 +17,7 @@ from xml.parsers.expat import ExpatError
 
 from ios_archive import check_output, digest, inspect, package, require
 from projects import bundle_id, convert, setup
-from cloud import workflow, cloud
+from cloud import workflow, cloud, collect
 
 EXAMPLES = Path(__file__).resolve().parents[1] / "examples"
 RELEASE = "1.27.0"
@@ -190,6 +190,9 @@ def cli():
     importer.add_argument("--sources", type=Path, help="Source folder for the Xcode app target")
     sub.add_parser("workflow", help="Install the Actions workflow in a local repository").add_argument(
         "path", type=Path, nargs="?", default=Path.cwd())
+    artifact_zip = sub.add_parser("collect", help="Verify and unpack an Actions artifact ZIP")
+    artifact_zip.add_argument("path", type=Path)
+    artifact_zip.add_argument("--expect-id")
     remote = sub.add_parser("cloud", help="Run a committed project on GitHub macOS using gh")
     remote.add_argument("project", nargs="?", default=".", help="Path inside the remote repository")
     remote.add_argument("--repo", required=True, help="OWNER/REPO")
@@ -223,7 +226,7 @@ def cli():
     pack = sub.add_parser("pack", help="Package an existing iPhoneOS .app")
     pack.add_argument("path", type=Path)
     demo = sub.add_parser("demo", help="Compile the bundled Tap example with clang + ld64.lld")
-    for p in [build, pack, demo, remote]:
+    for p in [build, pack, demo, remote, artifact_zip]:
         p.add_argument("-o", "--output", type=Path, help="Default: dist/<app>.ipa")
         p.add_argument("--force", action="store_true", help="Replace the IPA after validation")
     args = parser.parse_args()
@@ -241,6 +244,8 @@ def cli():
         return setup(args, run, install, doctor)
     if action == "workflow":
         return workflow(args.path)
+    if action == "collect":
+        return collect(args.path, args.output or Path("dist/App.ipa"), args.force, args.expect_id)
     if action == "cloud":
         return cloud(args.repo, args.ref, args.project, args.scheme,
                      args.output or Path("dist/App.ipa"), args.force, args.run_id, args.expect_id, args.no_wait)

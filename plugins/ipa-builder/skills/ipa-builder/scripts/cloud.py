@@ -7,6 +7,7 @@ import sys
 import tempfile
 import time
 import uuid
+import zipfile
 from pathlib import Path, PurePosixPath
 
 from ios_archive import check_output, publish, require
@@ -28,8 +29,12 @@ def workflow(project):
 
 def gh(*args, payload=None):
     raw = json.dumps(payload).encode() if payload is not None else None
-    data = subprocess.check_output(["gh", *args], input=raw, timeout=300)
-    return json.loads(data) if data.strip() else {}
+    # Do not echo expiring signed download URLs in CLI errors.
+    proc = subprocess.run(["gh", *args], input=raw, capture_output=True, timeout=300)
+    if proc.returncode:
+        reason = re.sub(rb"https?://\S+", b"[URL]", proc.stderr).decode(errors="replace")[-512:]
+        raise ValueError(f"GitHub CLI failed: {reason.strip()}")
+    return json.loads(proc.stdout) if proc.stdout.strip() else {}
 
 
 def dispatch(repo, ref, project, scheme):
@@ -78,13 +83,34 @@ def cloud(repo, ref, project, scheme, output, force, run_id=None, expected_id=No
     output.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=output.parent) as tmp:
         folder = Path(tmp)
-        gh("run", "download", str(run_id), "--repo", repo, "--name", "unsigned-ipa",
-           "--dir", str(folder.resolve()))
-        ipa = folder / "App.ipa"
-        checksums = folder / "SHA256SUMS.txt"
-        require(all(p.is_file() and not p.is_symlink() for p in (ipa, checksums))
-                and checksums.stat().st_size < 1024, "Missing or unexpected artifact")
-        match = re.fullmatch(r"([0-9a-f]{64}) +App\.ipa", checksums.read_text().strip())
-        require(match, "Bad artifact checksums")
-        report = publish(ipa, output, force, expected_hash=match[1], expected_id=expected_id)
+        try:
+            gh("run", "download", str(run_id), "--repo", repo, "--name", "unsigned-ipa",
+               "--dir", str(folder.resolve()))
+        except (ValueError, subprocess.TimeoutExpired) as exc:
+            raise ValueError(f"{exc}. Download unsigned-ipa from {url} and use collect ZIP") from exc
+        report = checked_artifact(folder, output, force, expected_id)
     return dict(report, run_url=url, commit=job["head_sha"])
+
+
+def collect(archive, output, force, expected_id):
+    """Import a GitHub Actions ZIP without extracting arbitrary paths."""
+    check_output(output, force)
+    output.parent.mkdir(exist_ok=True, parents=True)
+    with tempfile.TemporaryDirectory(dir=output.parent) as tmp, zipfile.ZipFile(archive) as z:
+        folder = Path(tmp)
+        for name, limit in [("SHA256SUMS.txt", 1024), ("App.ipa", 4 << 30)]:
+            require(z.namelist().count(name) == 1, f"Expected one {name}")
+            require(z.getinfo(name).file_size <= limit, f"Oversized {name}")
+            with z.open(name) as src, (folder / name).open("xb") as dst:
+                shutil.copyfileobj(src, dst)
+        return checked_artifact(folder, output, force, expected_id)
+
+
+def checked_artifact(folder, output, force, expected_id):
+    ipa = folder / "App.ipa"
+    checksums = folder / "SHA256SUMS.txt"
+    require(all(p.is_file() and not p.is_symlink() for p in (ipa, checksums))
+            and checksums.stat().st_size < 1024, "Missing or unexpected artifact")
+    match = re.fullmatch(r"([0-9a-f]{64}) +App\.ipa", checksums.read_text().strip())
+    require(match, "Bad artifact checksums")
+    return publish(ipa, output, force, expected_hash=match[1], expected_id=expected_id)

@@ -5,6 +5,7 @@ import shutil
 import sys
 import tempfile
 import unittest
+import zipfile
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch, Mock
@@ -77,6 +78,27 @@ class NewFeatures(unittest.TestCase):
             inspect(self.ipa, expected_hash="0" * 64)
         with self.assertRaisesRegex(ValueError, "identifier"):
             inspect(self.ipa, expected_id="com.example.incorrect")
+
+    def test_collect_real_payload_only(self):
+        archive = self.root / "artifact.zip"
+        with zipfile.ZipFile(archive, "w") as z:
+            z.write(self.ipa, "App.ipa")
+            z.writestr("SHA256SUMS.txt", self.report["sha256"] + "  App.ipa\n")
+            z.writestr("../unwanted", "ignored")
+        output = self.root / "App.ipa"
+        report = cloud.collect(archive, output, False, "org.example.test")
+        self.assertEqual(self.report["sha256"], report["sha256"])
+        self.assertFalse((self.root / "unwanted").exists())
+
+    def test_collect_mismatch(self):
+        archive = self.root / "artifact.zip"
+        with zipfile.ZipFile(archive, "w") as z:
+            z.write(self.ipa, "App.ipa")
+            z.writestr("SHA256SUMS.txt", "a" * 64 + "  App.ipa\n")
+        output = self.root / "App.ipa"
+        with self.assertRaisesRegex(ValueError, "SHA-256"):
+            cloud.collect(archive, output, False, None)
+        self.assertFalse(output.exists())
 
     def test_signing_cannot_silently_return_unsigned(self):
         with self.assertRaisesRegex(ValueError, "signature metadata"):

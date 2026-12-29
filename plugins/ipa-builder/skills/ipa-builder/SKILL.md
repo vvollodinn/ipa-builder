@@ -1,25 +1,29 @@
 ---
 name: ipa-builder
-description: Build an iOS device .ipa from SwiftPM with xtool or from an Xcode project on macOS, package an existing .app, or inspect a .ipa. Use for requests like собери IPA, проверь IPA or export an iPhone archive.
+description: Build, package or inspect iPhone .ipa archives with SwiftPM, xtool, Xcode or GitHub Actions. Import simple SwiftUI sources, diagnose toolchains and export a device app. Use for requests like собери IPA or проверь IPA.
 ---
 
-Use Python 3.9+ and the absolute path to `scripts/ipa.py` next to this SKILL.md.
+Use the absolute path of this skill's `scripts/ipa.py` as `$SCRIPT`. Run from the user's directory with Python 3.9+. Do not modify the installed plugin. Build only trusted projects. Swift manifests, plugins and Xcode build phases can run code.
 
-## Workflow
+## Select the input
 
-Run commands in the user's working directory. Resolve `SCRIPT` to the absolute path of this skill's `scripts/ipa.py`, inside the installed plugin or standalone skill. Keep generated files outside the plugin. Do not fetch the plugin again.
+Start with `python3 "$SCRIPT" doctor`. Inspect the project files. Use the available route that matches the user's request.
 
-1. Run `python3 "$SCRIPT" doctor`. Identify the input below. A missing SDK does not block inspection or packaging. Use only a trusted project, since Swift manifests, plugins and Xcode build phases execute code.
-2. Select **one** route for the requested artifact.
-   - SwiftPM app with Package.swift and a library product containing @main, preferably with xtool.yml. Run `python3 "$SCRIPT" build "/path/to/project" -o dist/App.ipa`. Build uses xtool dev build without --sign. For a new SwiftUI app, start with `python3 "$SCRIPT" init MyApp --bundle-id org.example.myapp`, then edit MyApp/Sources/Pulse/Pulse.swift. Change the product and target names consistently if renaming Pulse. Never replace an existing project with the sample.
-   - Xcode on macOS with iPhoneOS SDK. Use `python3 "$SCRIPT" build App.xcodeproj --scheme App -o dist/App.ipa` or pass an .xcworkspace. On Linux, explain that the pinned version supports SwiftPM. Offer a separate SwiftPM port for compatible sources or use the supplied macOS workflow with authorization.
-   - Existing device .app. Use `python3 "$SCRIPT" pack App.app -o dist/App.ipa`. Existing signatures are preserved as files and are not verified.
-   - Existing .ipa. Run `python3 "$SCRIPT" inspect App.ipa`.
-   - Only for a requested smoke test, `python3 "$SCRIPT" demo -o dist/Tap.ipa` builds the bundled Objective-C sample on Linux with clang + ld64.lld. This does not build user projects or SwiftUI.
-3. On success, check the exact output path in the JSON report and provide a download link if supported, bundle ID, target, SHA-256 and signing status. On failure report the blocker. Never present an old output or sample as the requested app. Use a new output name unless replacement was requested.
+- **Existing IPA** — `python3 "$SCRIPT" inspect App.ipa`. To compare known values, append `--expect-id org.example.app --sha256 HASH`.
+- **Existing device .app** — `python3 "$SCRIPT" pack App.app -o dist/App.ipa`. Preserves signature files. Neither packing nor inspection needs a compiler.
+- **SwiftPM** — `python3 "$SCRIPT" build MyApp -o dist/App.ipa`. Expect Package.swift with an app library product and preferably xtool.yml. To start a new SwiftUI app, use `init MyApp --bundle-id org.example.myapp` and edit MyApp/Sources/Pulse/Pulse.swift.
+- **Swift sources** — `python3 "$SCRIPT" convert Sources/App MyPackage --name MyApp --bundle-id org.example.myapp`, then build MyPackage. This creates a separate iOS 17 package from Swift-only sources. Check resources, dependencies, entitlements and deployment requirements. Do not silently drop unsupported files.
+- **Xcode on macOS** — `python3 "$SCRIPT" build App.xcodeproj --scheme App -o dist/App.ipa` or use an .xcworkspace.
+- **Demo only** — `python3 "$SCRIPT" demo -o dist/Tap.ipa` uses clang and ld64.lld on Linux for the bundled Objective-C counter. Never present it as a build of the user's project.
 
-## Setup and boundaries
+## When the SDK is missing
 
-- Linux requires Swift and a compatible Darwin SDK for SwiftUI. For setup, `python3 "$SCRIPT" install-xtool` downloads a pinned, SHA-256 checked Linux AppImage. When the user requests installation of their licensed SDK, run `python3 "$SCRIPT" sdk /absolute/path/Xcode.xip`. It changes the local SDK installation. Never request Apple passwords, session cookies, certificates or private keys in chat.
-- The builder never requests distribution signing. A binary may contain ad hoc signature metadata. An IPA is not proof of installation, launch, valid signing, entitlements or App Store acceptance. A SwiftUI web preview is not a native device build.
-- Do not upload source, IPA or credentials to a remote service without user authorization.
+Local Linux SwiftUI builds need Swift, xtool and a compatible licensed Darwin SDK. For requested setup, `setup` installs the pinned Linux xtool AppImage with checksum verification. Add `--swift-version 6.4.0` to install Swift through existing Swiftly, or `--sdk-source /path/to/Xcode.xip` to change the local SDK. Do not request private credentials in chat.
+
+For an authorized hosted build, use `workflow /path/to/repo` to write the workflow once. It must be committed to the default branch and present on the selected ref. The command does not push code. Run `cloud App.xcodeproj --scheme App --repo OWNER/REPO --ref main -o dist/App.ipa` or pass a SwiftPM directory without --scheme. It builds the remote commit, not local edits. Public repo artifacts may be accessible to others. Hosted runs may consume paid minutes. Never choose a different repository or submit source without authorization. Use `--no-wait` for a status report or `cloud --repo OWNER/REPO --run-id ID` to resume. If the artifact redirect is blocked, use the authorized GitHub connector to download unsigned-ipa and run `collect unsigned-ipa.zip`. A job ID alone is not a successful build.
+
+## Reporting and signing
+
+Builds are unsigned by default. Only for explicit local signing requests with preconfigured xtool credentials, use `build MyApp --sign`. This contacts Apple and may change provisioning state. Never request a password, token, certificate or private key in chat. Do not approve revocation of any certificate.
+
+On success report the exact returned path, bundle identifier, target, SHA-256, signing status and run link if available. Signature metadata does not prove validity, launch or App Store eligibility. On failure report the blocker. Never present stale output as a successful result. Specify a new output name unless replacement was requested.
