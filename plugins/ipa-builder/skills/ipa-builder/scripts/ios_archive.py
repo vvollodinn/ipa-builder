@@ -7,6 +7,7 @@ import stat
 import struct
 import tempfile
 import zipfile
+import unicodedata
 from pathlib import Path
 
 
@@ -68,16 +69,17 @@ def digest(path):
     return h.hexdigest()
 
 
-def inspect(path):
+def inspect(path, *, expected_hash=None, expected_id=None, signed=False):
     with zipfile.ZipFile(path) as z:
         seen, roots = set(), set()
         size = 0
         for item in z.infolist():
-            name = item.orig_filename.rstrip("/")
+            name = unicodedata.normalize("NFC", item.orig_filename.removesuffix("/"))
             parts = name.split("/")
             require(not ({"", ".", ".."} & set(parts)) and "\\" not in name
                     and "\0" not in name and not stat.S_ISLNK(item.external_attr >> 16),
                     "Unsafe ZIP entry")
+            require(len(seen) < 100000, "Too many ZIP entries")
             require(name.casefold() not in seen, "Duplicate ZIP path")
             seen.add(name.casefold())
             size += item.file_size
@@ -100,23 +102,39 @@ def inspect(path):
                 "Info.plist is not for an iOS device app")
         binary = z.getinfo(root + exe)
         require((binary.external_attr >> 16) & 0o111, "Missing executable permission")
+        require(binary.file_size <= 512 << 20, "Main executable exceeds 512 MiB")
         with z.open(binary) as f:
             signature = device_binary(f, binary.file_size)
+        profile = root + "embedded.mobileprovision" in z.namelist()
+        if signed:
+            require(signature and profile, "Expected signature metadata and a provisioning profile")
+        if expected_id:
+            require(bundle == expected_id, f"Unexpected bundle identifier: {bundle}")
         require(z.testzip() is None, "ZIP checksum failed")
-        return {"path": str(path.resolve()), "bundle_id": bundle, "executable": exe,
+        actual_hash = digest(path)
+        if expected_hash is not None:
+            require(actual_hash == expected_hash.lower(), "IPA SHA-256 mismatch")
+        return {"path": str(path.resolve()), "bytes": path.stat().st_size,
+                "version": info.get("CFBundleShortVersionString"),
+                "build_number": info.get("CFBundleVersion"),
+                "minimum_ios": info.get("MinimumOSVersion"), "bundle_id": bundle, "executable": exe,
                 "target": "arm64-apple-ios", "signature_command_present": signature,
-                "profile_present": root + "embedded.mobileprovision" in z.namelist(),
-                "signing_verified": False, "sha256": digest(path)}
+                "profile_present": profile,
+                "signing_verified": False, "sha256": actual_hash}
 
 
-def package(app, output, force=False):
-    require(app.suffix == ".app" and app.is_dir() and not app.is_symlink(),
-            "Provide an existing .app directory")
+def check_output(output, force):
     require(output.suffix == ".ipa", "Output filename must end in .ipa")
-    require(app.resolve() not in output.resolve().parents, "Output inside .app")
     require(not output.is_symlink(), "Refusing symlink output")
     if not force and output.exists():
         raise FileExistsError(f"{output} exists, use --force to replace it")
+
+
+def package(app, output, force=False, *, signed=False):
+    require(app.suffix == ".app" and app.is_dir() and not app.is_symlink(),
+            "Provide an existing .app directory")
+    check_output(output, force)
+    require(app.resolve() not in output.resolve().parents, "Output inside .app")
     output.parent.mkdir(exist_ok=True, parents=True)
     with tempfile.TemporaryDirectory(dir=output.parent) as tmp:
         staged = Path(tmp) / "staged.ipa"
@@ -125,20 +143,26 @@ def package(app, output, force=False):
                 require(not path.is_symlink() and (path.is_dir() or path.is_file()),
                         f"Symlink or special file in app: {path}")
                 z.write(path, "Payload/" + path.relative_to(app.parent).as_posix())
-        result = inspect(staged)
-        if force:
-            os.replace(staged, output)
-        else:
-            try:
-                os.link(staged, output)
-            except FileExistsError:
-                raise
-            except OSError:  # e.g. a volume without hardlinks
-                with staged.open("rb") as src, output.open("xb") as dest:
-                    try:
-                        shutil.copyfileobj(src, dest)
-                    except BaseException:
-                        output.unlink()
-                        raise
+        return publish(staged, output, force, signed=signed)
+
+
+def publish(staged, output, force=False, **checks):
+    """Validate a temporary file on the destination volume before publishing."""
+    check_output(output, force)
+    result = inspect(staged, **checks)
+    if force:
+        os.replace(staged, output)
+    else:
+        try:
+            os.link(staged, output)
+        except FileExistsError:
+            raise
+        except OSError:
+            with staged.open("rb") as src, output.open("xb") as dest:
+                try:
+                    shutil.copyfileobj(src, dest)
+                except BaseException:
+                    output.unlink()
+                    raise
     result["path"] = str(output.resolve())
     return result
