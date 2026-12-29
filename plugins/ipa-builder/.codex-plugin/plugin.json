@@ -1,0 +1,25 @@
+{
+  "name": "ipa-builder",
+  "version": "1.0.0",
+  "description": "Build and inspect iOS device IPAs with xtool or Xcode.",
+  "license": "MIT",
+  "skills": "./skills/",
+  "interface": {
+    "displayName": "IPA Builder",
+    "shortDescription": "Build iOS device archives and check their structure",
+    "category": "Developer Tools",
+    "defaultPrompt": [
+      "Check my iOS build environment",
+      "Build an unsigned IPA from this project"
+    ]
+  },
+  "homepage": "https://github.com/vvollodinn/ipa-builder",
+  "repository": "https://github.com/vvollodinn/ipa-builder",
+  "keywords": [
+    "ios",
+    "ipa",
+    "swift",
+    "xtool",
+    "xcode"
+  ]
+}

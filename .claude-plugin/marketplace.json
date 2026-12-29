@@ -1,0 +1,10 @@
+{
+  "name": "ipa-tools",
+  "description": "Tools for packaging native iOS projects and inspecting device archives.",
+  "owner": {"name": "IPA Builder contributors"},
+  "plugins": [{
+    "name": "ipa-builder",
+    "source": "./plugins/ipa-builder",
+    "description": "Build and inspect iOS device IPAs with xtool or Xcode."
+  }]
+}

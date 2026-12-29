@@ -1,0 +1,36 @@
+name: Build unsigned iOS archive
+on:
+  workflow_dispatch:
+    inputs:
+      project:
+        description: Relative path to an .xcodeproj or .xcworkspace
+        required: true
+        type: string
+      scheme:
+        description: Shared Xcode scheme
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  ios:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Compile for device and validate
+        env:
+          PROJECT: ${{ inputs.project }}
+          SCHEME: ${{ inputs.scheme }}
+        run: |
+          python3 plugins/ipa-builder/skills/ipa-builder/scripts/ipa.py build "./$PROJECT" --scheme="$SCHEME" -o "$RUNNER_TEMP/App.ipa"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: unsigned-ipa
+          path: ${{ runner.temp }}/App.ipa
+          if-no-files-found: error
+          retention-days: 7

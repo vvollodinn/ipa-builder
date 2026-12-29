@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="340" viewBox="0 0 1280 340" role="img" aria-labelledby="title desc">
+  <title id="title">IPA Builder</title>
+  <desc id="desc">Build and inspect iOS archives with a coding agent. A three-dimensional mint and violet package hovers above a blueprint grid.</desc>
+  <defs>
+    <linearGradient id="bg" x2="1" y2=".25"><stop stop-color="#0b1120"/><stop offset="1" stop-color="#181939"/></linearGradient>
+    <linearGradient id="top" x2=".8" y2=".4"><stop stop-color="#c5ffe4"/><stop offset="1" stop-color="#7ff4d1"/></linearGradient>
+    <linearGradient id="side" x2="0" y2="1"><stop stop-color="#62d8bd"/><stop offset="1" stop-color="#219a9e"/></linearGradient>
+    <linearGradient id="end" x2="1" y2="1"><stop stop-color="#998aff"/><stop offset="1" stop-color="#5a50f1"/></linearGradient>
+    <linearGradient id="fade"><stop stop-color="white" stop-opacity="0"/><stop offset=".8" stop-color="white"/></linearGradient>
+    <mask id="f"><rect x="520" width="760" height="340" fill="url(#fade)"/></mask>
+    <pattern id="grid" width="104" height="56" patternUnits="userSpaceOnUse" x="9" y="12"><path d="M0 0L104 56M104 0L0 56" stroke="#8289d6" stroke-width="1" opacity=".21"/></pattern>
+  </defs>
+  <rect width="1280" height="340" rx="24" fill="url(#bg)"/>
+  <rect width="1280" height="340" rx="24" fill="url(#grid)" mask="url(#f)"/>
+  <g font-family="DejaVu Sans Mono,monospace" font-size="17" letter-spacing="3.2" fill="#95f5d7">
+    <path d="M73 63l10 9-10 9M91 81h14" fill="none" stroke="#95f5d7" stroke-width="3"/>
+    <text x="127" y="79">iOS DEVELOPER TOOLS</text>
+  </g>
+  <text x="63" y="188" font-family="DejaVu Sans,sans-serif" font-weight="bold" letter-spacing="-5.5" font-size="101" fill="#f3f5ff">IPA Builder</text>
+  <text x="72" y="249" font-family="DejaVu Sans,sans-serif" font-size="26" fill="#c6cce2">Build and inspect iOS archives with a coding agent.</text>
+  <g transform="translate(997 166)">
+    <path d="M-246 0L0 -132 246 0 0 132Z" stroke="#6b70bc" stroke-dasharray="6 6" fill="none"/>
+    <path d="M-155 62L0 -21 155 62 0 145Z" stroke="#736af3" stroke-width="2" fill="#1e1e47"/>
+    <path d="M-155 49L0 -34 155 49 0 132Z" stroke="#9c92ff" stroke-width="2" fill="#282854"/>
+    <path fill="url(#top)" d="M0 -133L120 -69 0 -5 -120 -69Z"/>
+    <path fill="url(#side)" d="M-120 -56L-7 5 -7 115 -120 54Z"/>
+    <path fill="url(#end)" d="M120 -56L7 5 7 115 120 54Z"/>
+    <path fill="#161c38" d="M-54 -69H-16V-95H16V-69H54L0 -37Z"/>
+    <path d="M-211 -75h18m-9 -9v18m369 15h18m-9 -9v18m-375 107h18m-9 -9v18" stroke="#9ffae1" stroke-width="2"/>
+    <circle cx="246" cy="0" r="4" fill="#a099ff"/><circle cx="-246" cy="0" r="4" fill="#a099ff"/>
+  </g>
+</svg>

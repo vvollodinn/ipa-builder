@@ -1,0 +1,10 @@
+{
+  "name": "ipa-tools",
+  "interface": {"displayName": "IPA Tools"},
+  "plugins": [{
+    "name": "ipa-builder",
+    "source": {"source": "local", "path": "./plugins/ipa-builder"},
+    "policy": {"installation": "AVAILABLE", "authentication": "ON_INSTALL"},
+    "category": "Developer Tools"
+  }]
+}
