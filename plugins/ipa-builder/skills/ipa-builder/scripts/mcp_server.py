@@ -67,3 +67,19 @@ def server(root, allow_build):
             return execute(*args)
 
     return app
+
+
+def config(client, root, allow_build):
+    """Emit a client snippet without modifying settings or granting permissions."""
+    import json
+    root = root.resolve(strict=True)
+    require(root.is_dir() and root != Path(root.anchor), "Choose a dedicated project directory")
+    args = [str(Path(__file__).with_name("ipa.py").resolve()), "mcp", "--root", str(root)]
+    if allow_build:
+        args.append("--allow-build")
+    if client == "codex":
+        return ("[mcp_servers.ipa-builder]\ncommand = " + json.dumps(sys.executable)
+                + "\nargs = " + json.dumps(args, ensure_ascii=False))
+    if client == "opencode":
+        return {"mcp": {"ipa-builder": {"type": "local", "command": [sys.executable, *args]}}}
+    return {"mcpServers": {"ipa-builder": {"command": sys.executable, "args": args}}}

@@ -1,0 +1,39 @@
+name: Native iOS tests
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, "release/**"]
+    paths:
+      - action.yml
+      - plugins/ipa-builder/skills/ipa-builder/scripts/**
+      - plugins/ipa-builder/skills/ipa-builder/examples/Pulse/**
+      - tests/Pulse.xcodeproj/**
+      - .github/workflows/native.yml
+permissions:
+  contents: read
+jobs:
+  swiftui:
+    if: github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch'
+    runs-on: macos-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./
+        with:
+          project: plugins/ipa-builder/skills/ipa-builder/examples/Pulse
+          artifact: Pulse
+
+  xcode:
+    runs-on: macos-26-intel
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./
+        with:
+          project: tests/Pulse.xcodeproj
+          scheme: Pulse
+          artifact: Pulse-Xcode

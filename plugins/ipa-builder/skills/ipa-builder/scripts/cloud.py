@@ -50,11 +50,12 @@ def dispatch(repo, ref, project, scheme):
     raise ValueError(f"Dispatch sent. Check Actions for request {request} before retrying")
 
 
-def cloud(repo, ref, project, scheme, output, force, run_id=None, expected_id=None):
+def cloud(repo, ref, project, scheme, output, force, run_id=None, expected_id=None, no_wait=False):
     require(re.fullmatch(r"[a-zA-Z0-9-]+/[a-zA-Z0-9_.-]+", repo)
             and repo.split("/")[1] not in {".", ".."}, "Use --repo OWNER/REPO")
     require(shutil.which("gh"), "Install GitHub CLI and sign in with gh auth login")
-    check_output(output, force)
+    if not no_wait:
+        check_output(output, force)
     if run_id is None:
         run_id = dispatch(repo, ref, project, scheme)
     require(isinstance(run_id, int) and run_id > 0, "Invalid run ID")
@@ -66,6 +67,9 @@ def cloud(repo, ref, project, scheme, output, force, run_id=None, expected_id=No
         job = gh("api", endpoint)
         require(job["path"].split("@")[0] == ".github/workflows/" + WORKFLOW
                 and job["event"] == "workflow_dispatch", "Unrecognized workflow")
+        if no_wait:
+            return {"run_id": run_id, "run_url": url, "commit": job["head_sha"],
+                    "status": job["status"], "conclusion": job.get("conclusion")}
         if job["status"] == "completed":
             require(job["conclusion"] == "success", f"Build {job['conclusion']}: {url}")
             break

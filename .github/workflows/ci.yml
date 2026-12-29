@@ -24,36 +24,12 @@ jobs:
           python-version: ${{ matrix.python }}
       - name: Install LLVM for the native Tap test
         run: sudo apt-get update && sudo apt-get install -y clang-18 lld-18
+      - name: Install optional MCP SDK for integration tests
+        if: matrix.python == '3.13'
+        run: python3 -m pip install -r plugins/ipa-builder/skills/ipa-builder/requirements-mcp.txt
       - name: Test CLI, manifests and packaging
         run: python3 -m unittest discover -s tests -v
       - name: Build and inspect a device archive
         run: |
           python3 ipa.py demo
           python3 ipa.py inspect dist/Tap.ipa
-
-  swiftui:
-    if: github.event_name != 'pull_request'
-    runs-on: macos-latest
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: ./
-        with:
-          project: plugins/ipa-builder/skills/ipa-builder/examples/Pulse
-          artifact: Pulse
-
-  xcode:
-    if: github.event_name != 'pull_request'
-    runs-on: macos-15
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: ./
-        with:
-          project: tests/Pulse.xcodeproj
-          scheme: Pulse
-          artifact: Pulse-Xcode

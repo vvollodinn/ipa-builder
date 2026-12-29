@@ -17,3 +17,7 @@ xtool/
 *.xtoolsdk/
 *.xcarchive/
 DerivedData/
+.venv/
+.venv-*/
+*.xcuserstate
+xcuserdata/

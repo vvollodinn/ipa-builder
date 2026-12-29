@@ -38,7 +38,11 @@ def run(*cmd, cwd=None, capture=False, xtool=False):
 
 
 def xtool_path():
-    return str(LOCAL) if LOCAL.is_file() else shutil.which("xtool")
+    if LOCAL.is_file() and platform.system() == "Linux":
+        require(not LOCAL.is_symlink() and digest(LOCAL) == PIN.get(platform.machine()),
+                "Unexpected xtool checksum. Check the IPA Builder installation")
+        return str(LOCAL)
+    return shutil.which("xtool")
 
 
 def install():
@@ -193,9 +197,14 @@ def cli():
     remote.add_argument("--scheme")
     remote.add_argument("--run-id", type=int, help="Resume a dispatched run without starting a new one")
     remote.add_argument("--expect-id")
+    remote.add_argument("--no-wait", action="store_true", help="Print run ID and status without downloading")
     mcp = sub.add_parser("mcp", help="Start a local stdio MCP server (optional dependency)")
     mcp.add_argument("--root", required=True, type=Path)
     mcp.add_argument("--allow-build", action="store_true", help="Allow local trusted project builds and packing")
+    snippet = sub.add_parser("mcp-config", help="Print configuration without editing agent settings")
+    snippet.add_argument("client", choices=["cursor", "claude", "codex", "gemini", "opencode"])
+    snippet.add_argument("--root", required=True, type=Path)
+    snippet.add_argument("--allow-build", action="store_true")
     sdk = sub.add_parser("sdk", help="Install a slim xtool SDK from your Xcode.xip")
     sdk.add_argument("path", type=Path)
     init = sub.add_parser("init", help="Copy SwiftUI sample to a new directory")
@@ -219,6 +228,9 @@ def cli():
         p.add_argument("--force", action="store_true", help="Replace the IPA after validation")
     args = parser.parse_args()
     action = args.action
+    if action == "mcp-config":
+        from mcp_server import config
+        return config(args.client, args.root, args.allow_build)
     if action == "mcp":
         from mcp_server import server
         server(args.root, args.allow_build).run(transport="stdio")
@@ -231,7 +243,7 @@ def cli():
         return workflow(args.path)
     if action == "cloud":
         return cloud(args.repo, args.ref, args.project, args.scheme,
-                     args.output or Path("dist/App.ipa"), args.force, args.run_id, args.expect_id)
+                     args.output or Path("dist/App.ipa"), args.force, args.run_id, args.expect_id, args.no_wait)
     if action == "doctor":
         return doctor()
     if action == "install-xtool":
@@ -272,7 +284,7 @@ if __name__ == "__main__":
     try:
         result = cli()
         if result is not None:
-            print(json.dumps(result, indent=2, ensure_ascii=False))
+            print(result if isinstance(result, str) else json.dumps(result, indent=2, ensure_ascii=False))
     except (ValueError, KeyError, OSError, subprocess.SubprocessError, zipfile.BadZipFile,
             struct.error, plistlib.InvalidFileException, ExpatError, RuntimeError, EOFError) as error:
         sys.exit(f"ipa-builder: {error}")
