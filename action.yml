@@ -1,0 +1,71 @@
+name: IPA Builder
+description: Compile an iOS device app from SwiftPM or Xcode on a macOS runner and upload a checked unsigned IPA.
+author: IPA Builder contributors
+branding:
+  icon: package
+  color: purple
+inputs:
+  project:
+    description: Relative path to a SwiftPM app folder, .xcodeproj or .xcworkspace
+    required: true
+  scheme:
+    description: Shared scheme for Xcode projects
+    default: ''
+  artifact:
+    description: Artifact name
+    default: unsigned-ipa
+runs:
+  using: composite
+  steps:
+    - name: Validate project
+      shell: bash
+      env:
+        PROJECT: ${{ inputs.project }}
+        SCHEME: ${{ inputs.scheme }}
+      run: |
+        python3 - <<'PY'
+        import os, sys
+        from pathlib import Path
+        root = Path.cwd().resolve()
+        name = os.environ["PROJECT"]
+        path = Path(name).resolve(strict=True)
+        if sys.platform != "darwin" or not name or Path(name).is_absolute() or not path.is_dir() or root not in [path, *path.parents]:
+            raise SystemExit("Use a macOS runner and a project inside the checkout")
+        if path.suffix in (".xcodeproj", ".xcworkspace"):
+            if not os.environ["SCHEME"]:
+                raise SystemExit("Supply a shared Xcode scheme")
+        elif not (path / "Package.swift").is_file() or os.environ["SCHEME"]:
+            raise SystemExit("SwiftPM requires Package.swift and no scheme")
+        PY
+    - name: Compile for iPhone
+      shell: bash
+      env:
+        PROJECT: ${{ inputs.project }}
+        SCHEME: ${{ inputs.scheme }}
+      run: |
+        set -euo pipefail
+        out=$(mktemp -d "$RUNNER_TEMP/ipa-builder.XXXXXX")
+        echo "IPA_BUILDER_OUT=$out" >> "$GITHUB_ENV"
+        args=()
+        if [[ -z "$SCHEME" ]]; then
+          curl --retry 3 -fsSL https://github.com/xtool-org/xtool/releases/download/1.27.0/xtool.app.zip -o "$out/xtool.zip"
+          echo "cdb817bb7cb68dc625c077373ade66ba9e8b19bf42c511d82494a67de12091b3  $out/xtool.zip" | shasum -a 256 -c -
+          ditto -x -k "$out/xtool.zip" "$out"
+          export PATH="$out/xtool.app/Contents/Resources/bin:$PATH"
+          xtool --version
+        else
+          args+=("--scheme=$SCHEME")
+        fi
+        python3 "$GITHUB_ACTION_PATH/ipa.py" build "./$PROJECT" "${args[@]}" -o "$out/App.ipa" > "$out/report.json"
+        cat "$out/report.json"
+        (cd "$out" && shasum -a 256 App.ipa > SHA256SUMS.txt)
+    - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      with:
+        name: ${{ inputs.artifact }}
+        path: |
+          ${{ env.IPA_BUILDER_OUT }}/App.ipa
+          ${{ env.IPA_BUILDER_OUT }}/SHA256SUMS.txt
+          ${{ env.IPA_BUILDER_OUT }}/report.json
+        if-no-files-found: error
+        retention-days: 7
+        compression-level: 0
